@@ -1,0 +1,9 @@
+{
+  "type": "record", "name": "OrderCreated", "namespace": "com.example.events.orders",
+  "fields": [
+    {
+      "name": "orderId",
+      "type": "string"
+    }
+  ]
+}

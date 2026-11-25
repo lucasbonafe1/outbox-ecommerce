@@ -4,6 +4,7 @@
 CREATE TABLE orders (
                         id          UUID          PRIMARY KEY,
                         customer_id UUID          NOT NULL,
+                        email       VARCHAR(30)   NOT NULL,
                         status      VARCHAR(20)   NOT NULL,
                         total       NUMERIC(12,2) NOT NULL,
                         version     INT           NOT NULL,

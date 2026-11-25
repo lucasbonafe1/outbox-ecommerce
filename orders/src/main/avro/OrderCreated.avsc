@@ -9,6 +9,7 @@
 		{"name": "aggregateVersion", "type": "int"},
 		{"name": "occurredAt", "type": "long", "doc": "Milissegundos desde 1970-01-01T00:00:00Z (UTC)."},
 		{"name": "customerId", "type": "string"},
+		{"name": "email", "type": "string"},
 		{"name": "total", "type": "string", "doc": "Decimal em texto, ex.: \"359.50\"."},
 		{"name": "items", "type": {"type": "array", "items": {
 			"type": "record", "name": "OrderLine",

@@ -42,7 +42,7 @@ public class OrderEventAvroMapper {
                 yield OrderCreated.newBuilder()
                         .setEventId(eventId).setOrderId(orderId)
                         .setAggregateVersion(e.aggregateVersion()).setOccurredAt(occurredAt)
-                        .setCustomerId(d.customerId().toString())
+                        .setCustomerId(d.customerId().toString()).setEmail(d.email())
                         .setTotal(money(d.total()))
                         .setItems(d.items().stream()
                                 .map(i -> OrderLine.newBuilder()
@@ -56,7 +56,7 @@ public class OrderEventAvroMapper {
                 yield OrderConfirmed.newBuilder()
                         .setEventId(eventId).setOrderId(orderId)
                         .setAggregateVersion(e.aggregateVersion()).setOccurredAt(occurredAt)
-                        .setCustomerId(d.customerId().toString())
+                        .setCustomerId(d.customerId().toString()).setEmail(d.email())
                         .setTotal(money(d.total()))
                         .build();
             }
@@ -65,7 +65,7 @@ public class OrderEventAvroMapper {
                 yield OrderCancelled.newBuilder()
                         .setEventId(eventId).setOrderId(orderId)
                         .setAggregateVersion(e.aggregateVersion()).setOccurredAt(occurredAt)
-                        .setCustomerId(d.customerId().toString())
+                        .setCustomerId(d.customerId().toString()).setEmail(d.email())
                         .setReason(d.reason())
                         .build();
             }

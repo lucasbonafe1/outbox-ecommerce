@@ -1,15 +1,15 @@
 package com.example.orders.repository;
 
-import java.time.OffsetDateTime;
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
 import com.example.orders.model.Order;
 import com.example.orders.model.dto.inbox.TransitionRecord;
 import com.example.orders.model.enums.Status;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 @Repository
 public class OrderRepository {
@@ -23,11 +23,12 @@ public class OrderRepository {
     /** Grava o pedido e os itens. Não abre transação: quem chama (OrderWriter) é que abre. */
     public void insert(Order order) {
         jdbc.sql("""
-                INSERT INTO orders (id, customer_id, status, total, version, created_at)
-                VALUES (:id, :customerId, :status, :total, :version, :createdAt)
+                INSERT INTO orders (id, customer_id, email, status, total, version, created_at)
+                VALUES (:id, :customerId, :email, :status, :total, :version, :createdAt)
                 """)
                 .param("id", order.id())
                 .param("customerId", order.customerId())
+                .param("email", order.email())
                 .param("status", order.status().name())
                 .param("total", order.total())
                 .param("version", order.version())
@@ -62,13 +63,14 @@ public class OrderRepository {
                 .list();
 
         return jdbc.sql("""
-                SELECT id, customer_id, status, total, version, created_at
+                SELECT id, customer_id, email, status, total, version, created_at
                 FROM orders WHERE id = :id
                 """)
                 .param("id", id)
                 .query((rs, n) -> new Order(
                         rs.getObject("id", UUID.class),
                         rs.getObject("customer_id", UUID.class),
+                        rs.getString("email"),
                         Status.valueOf(rs.getString("status")),
                         rs.getBigDecimal("total"),
                         rs.getInt("version"),
@@ -82,13 +84,14 @@ public class OrderRepository {
         return jdbc.sql("""
                 UPDATE orders SET status = :target, version = version + 1
                 WHERE id = :id AND status = 'CREATED'
-                RETURNING version, customer_id, total
+                RETURNING version, customer_id, email, total
                 """)
                 .param("target", target.name())
                 .param("id", orderId)
                 .query((rs, n) -> new TransitionRecord(
                         rs.getInt("version"),
                         rs.getObject("customer_id", UUID.class),
+                        rs.getString("email"),
                         rs.getBigDecimal("total")))
                 .optional();
     }

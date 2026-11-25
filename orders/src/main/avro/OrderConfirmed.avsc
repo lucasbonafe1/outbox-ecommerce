@@ -7,6 +7,7 @@
     {"name": "aggregateVersion", "type": "int"},
     {"name": "occurredAt", "type": "long"},
     {"name": "customerId", "type": "string"},
+    {"name": "email", "type": "string"},
     {"name": "total", "type": "string"}
   ]
 }

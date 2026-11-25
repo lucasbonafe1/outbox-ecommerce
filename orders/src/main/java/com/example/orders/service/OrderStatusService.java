@@ -58,8 +58,8 @@ public class OrderStatusService {
     private void changeStatusAndRecordEvent(UUID orderId, Status status, String reason, String eventType) {
         orderRepository.changeStatusIfCreated(orderId, status).ifPresentOrElse(
                 t -> outbox.insert(EventEnvelope.of(eventType, "Order", orderId, t.version(),
-                        eventType.equals("OrderCancelled") ? new OrderCancelledData(orderId, t.customerId(), reason)
-                                : new OrderConfirmedData(orderId, t.customerId(), t.total()))),
+                        eventType.equals("OrderCancelled") ? new OrderCancelledData(orderId, t.customerId(), t.email(), reason)
+                                : new OrderConfirmedData(orderId, t.customerId(), t.email(), t.total()))),
                 () -> log.warn("Pedido {} não está em CREATED; mudança para {} ignorada", orderId, status));
     }
 }

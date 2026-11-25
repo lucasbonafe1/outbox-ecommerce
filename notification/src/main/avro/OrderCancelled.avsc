@@ -1,0 +1,10 @@
+{
+  "type": "record", "name": "OrderCancelled", "namespace": "com.example.events.orders",
+  "fields": [
+    {"name": "eventId", "type": "string"},
+    {"name": "orderId", "type": "string"},
+    {"name": "customerId", "type": "string"},
+    {"name": "email", "type": "string"},
+    {"name": "reason", "type": "string"}
+  ]
+}

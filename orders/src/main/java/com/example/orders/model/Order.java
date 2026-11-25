@@ -13,6 +13,7 @@ import java.util.UUID;
 public record Order(
         UUID id,
         UUID customerId,
+        String email,
         Status status,
         BigDecimal total,
         int version,
@@ -38,6 +39,6 @@ public record Order(
         // devolvida agora seja idêntica ao que for lido do banco depois.
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC).truncatedTo(ChronoUnit.MICROS);
 
-        return new Order(id, request.customerId(), Status.CREATED, total, 1, now, items);
+        return new Order(id, request.customerId(), request.email(), Status.CREATED, total, 1, now, items);
     }
 }

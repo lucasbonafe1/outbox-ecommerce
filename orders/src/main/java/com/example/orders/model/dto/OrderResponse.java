@@ -10,7 +10,7 @@ import java.util.UUID;
 
 public record OrderResponse(
         UUID id,
-        UUID customerId,
+        String email,
         Status status,
         BigDecimal total,
         int version,
@@ -24,7 +24,7 @@ public record OrderResponse(
         List<Item> items = order.items().stream()
                 .map(i -> new Item(i.sku(), i.quantity(), i.unitPrice()))
                 .toList();
-        return new OrderResponse(order.id(), order.customerId(), order.status(), order.total(),
+        return new OrderResponse(order.id(), order.email(), order.status(), order.total(),
                 order.version(), order.createdAt(), items);
     }
 }

@@ -1,0 +1,11 @@
+{
+  "type": "record", "name": "OrderConfirmed", "namespace": "com.example.events.orders",
+  "doc": "Schema de LEITURA do notification. O contrato oficial é o registrado pelo orders.",
+  "fields": [
+    {"name": "eventId", "type": "string"},
+    {"name": "orderId", "type": "string"},
+    {"name": "customerId", "type": "string"},
+    {"name": "email", "type": "string"},
+    {"name": "total", "type": "string"}
+  ]
+}
