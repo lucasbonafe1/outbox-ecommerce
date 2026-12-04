@@ -9,15 +9,15 @@
 
 E-commerce simplificado, composto por **3 microsserviços** (`orders`, `stock` e `notification`) que se comunicam por eventos no Apache Kafka. O projeto demonstra, de ponta a ponta, como manter a consistência entre serviços com **bancos independentes**, sem transações distribuídas, usando **Transactional Outbox**, **Inbox (consumidor idempotente)** e **Saga coreografada**.
 
-> Projeto de estudo. Ele prioriza mostrar cada mecanismo funcionando e falhando de forma visível. Veja [Limitações e próximos passos](#limitações-e-próximos-passos) antes de levar qualquer parte para produção.
+## Arquitetura
+
+<img width="1831" height="658" alt="image" src="https://github.com/user-attachments/assets/e8b3eef7-be46-445e-9e44-85348246c71f" />
 
 ## Sumário
 
 - [Visão geral](#visão-geral)
-- [Arquitetura](#arquitetura)
 - [Fluxo do processo](#fluxo-do-processo)
 - [Como executar](#como-executar)
-- [Testando a resiliência](#testando-a-resiliência)
 - [O padrão: Transactional Outbox](#o-padrão-transactional-outbox)
 - [Contratos Avro e Schema Registry](#contratos-avro-e-schema-registry)
 - [Estrutura do repositório](#estrutura-do-repositório)
@@ -40,14 +40,6 @@ Infraestrutura (Docker Compose):
 | Apache Kafka (KRaft) | Broker de mensagens | `localhost:9092` |
 | Schema Registry | Guarda os contratos Avro | `http://localhost:8081` |
 | Mailpit | Servidor SMTP de laboratório e interface web | SMTP `1025`, interface `http://localhost:8025` |
-
-**Padrões utilizados:** Transactional Outbox, Inbox (Idempotent Consumer), Saga coreografada, Idempotency-Key na API, Dead Letter Topic e contratos Avro com Schema Registry.
-
-## Arquitetura
-
-<img width="1770" height="642" alt="image" src="https://github.com/user-attachments/assets/c2ec1aaa-12ca-48d8-911b-86dedb59f7e7" />
-
-Cada serviço grava apenas no próprio banco. O único canal entre eles é o Kafka.
 
 ## Fluxo do processo
 
@@ -210,71 +202,6 @@ docker compose down        # para os contêineres e mantém os dados
 docker compose down -v     # para e apaga todos os dados e tópicos (recomeço limpo)
 ```
 
-## Testando a resiliência
-
-Cada cenário abaixo exercita um dos mecanismos do projeto.
-
-| # | Cenário | Resultado esperado |
-|---|---|---|
-| 1 | Repetir o mesmo `POST` com a mesma `Idempotency-Key` | `201`, o **mesmo** `id`, `Idempotent-Replayed: true`. Continua existindo um único pedido e um único evento |
-| 2 | Reusar a chave com um pedido diferente | `422` |
-| 3 | Cinco requisições simultâneas com a mesma chave | Todas respondem `201`, mas só um pedido é criado |
-| 4 | Kafka fora do ar | A API continua aceitando pedidos. Os eventos ficam pendentes na outbox e saem quando o Kafka volta |
-| 5 | Servidor de e-mail fora do ar | A notificação fica `PENDING`, com tentativas e espera crescente. Quando o Mailpit volta, o e-mail sai |
-| 6 | Entrega duplicada de mensagens | Os consumidores reconhecem o `eventId` e não repetem o efeito. O estoque e os e-mails não mudam |
-| 7 | Mensagem inválida no tópico | O serviço não trava. A mensagem vai para a DLT |
-
-<details>
-<summary>Comandos dos cenários</summary>
-
-**Cenário 3, requisições simultâneas:**
-
-```bash
-for i in 1 2 3 4 5; do
-  curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8090/orders \
-    -H "Content-Type: application/json" -H "Idempotency-Key: corrida-001" -d @pedido.json &
-done; wait
-```
-
-**Cenário 4, Kafka fora do ar:**
-
-```bash
-docker compose stop kafka
-# crie 3 pedidos com chaves diferentes: a API continua respondendo 201
-# no banco do orders: SELECT event_type, published_at, attempts, last_error FROM outbox_events;
-docker compose start kafka
-# em alguns segundos o relay publica tudo, na ordem
-```
-
-**Cenário 5, e-mail fora do ar:**
-
-```bash
-docker compose stop mailpit
-# faça um pedido; no banco do notification:
-#   SELECT status, attempts, next_attempt_at, last_error FROM notifications;
-docker compose start mailpit
-```
-
-**Cenário 6, entrega duplicada.** Pare o serviço e reposicione o grupo de consumo para o início do tópico:
-
-```bash
-docker exec kafka kafka-consumer-groups --bootstrap-server kafka:29092 \
-  --group stock-service --topic orders --reset-offsets --to-earliest --execute
-```
-
-Suba o serviço de novo. O log mostra que cada evento já foi processado, e o estoque não muda. Os grupos são `stock-service`, `orders-service` e `notification-service`.
-
-**Cenário 7, mensagem inválida:**
-
-```bash
-docker exec -i kafka kafka-console-producer --bootstrap-server kafka:29092 --topic orders
-# digite um texto qualquer e tecle Enter; depois confira a DLT:
-docker exec kafka kafka-console-consumer --bootstrap-server kafka:29092 \
-  --topic orders.DLT --from-beginning --property print.headers=true
-```
-
-</details>
-
 ## O padrão: Transactional Outbox
 
 ### O problema: dual write
@@ -369,18 +296,35 @@ No laboratório, o produtor registra os schemas sozinhos (`auto.register.schemas
 
 ```
 .
-├─ docker-compose.yml          # Kafka, Schema Registry, 3 PostgreSQL e Mailpit
+├─ docker-compose.yaml            # Kafka, Schema Registry, 3 PostgreSQL e Mailpit
 ├─ orders/
 │  └─ src/main/
-│     ├─ avro/{produced,consumed}/
+│     ├─ avro/                    # OrderCreated, OrderConfirmed, OrderCancelled, StockReserved, StockRejected
 │     ├─ java/com/example/orders/
-│     │  ├─ controller/  service/  repository/  model/
-│     │  ├─ listener/    mapper/   scheduler/    exception/  config/
-│     └─ resources/db/migration/
+│     │  ├─ config/               # KafkaConsumerConfig
+│     │  ├─ controller/           # OrderController, ApiExceptionHandler
+│     │  ├─ exception/
+│     │  ├─ mapper/               # OrderEventAvroMapper (JSON da outbox → Avro)
+│     │  ├─ messaging/
+│     │  │  ├─ consumer/          # StockEventListener
+│     │  │  └─ producer/          # OutboxPublisher
+│     │  ├─ model/                # Order, OutboxEvent, EventEnvelope... (dto/, enums/)
+│     │  ├─ repository/
+│     │  ├─ service/              # OrderService, OrderWriterService, OrderStatusService
+│     │  └─ sheduler/             # OutboxRelayJob
+│     └─ resources/db/migration/  # V1 a V3
 ├─ stock/
-│  └─ src/main/{avro,java/com/example/stock,resources/db/migration}
+│  └─ src/main/
+│     ├─ avro/
+│     ├─ java/com/example/stock/
+│     │  ├─ config/  messaging/{consumer,producer}/  model/  repository/  service/
+│     └─ resources/db/migration/  # V1
 ├─ notification/
-│  └─ src/main/{avro,java/com/example/notification,resources/db/migration}
+│  └─ src/main/
+│     ├─ avro/                    # OrderCreated, OrderConfirmed, OrderCancelled
+│     ├─ java/com/example/notification/
+│     │  ├─ config/  listener/  model/  repository/  scheduler/  service/
+│     └─ resources/db/migration/  # V1
 └─ README.md
 ```
 
